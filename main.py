@@ -155,12 +155,24 @@ def check_entry(text):
         )
     # Rule 3: must encode as UTF-8 (the gate reads UTF-8 text).
     text.encode("utf-8")
-    # Rule 4: exactly one sentence. The task says "one sentence"; a
-    # stray period inside the placard would split it into two.
-    # The champion has exactly one period, the final full stop.
+    # Rule 4: exactly one sentence (see check_single_sentence).
+    check_single_sentence(text)
+    return text
+
+
+def check_single_sentence(text):
+    """Enforce the brief's 'one sentence' rule as its own gate step.
+
+    A museum placard is ONE sentence: a stray period inside the text
+    would split it into two and fail the brief. The champion has
+    exactly one period, the final full stop, and it ends on that
+    period -- so this check counts periods and requires the text to
+    end with one. Kept separate from check_entry() so the sentence
+    rule can be read, tested, and reasoned about on its own.
+    """
     if text.count(".") != 1 or not text.endswith("."):
         raise ValueError("entry must be exactly one sentence")
-    return text
+
 
 
 def resolve_output_path():
@@ -168,8 +180,19 @@ def resolve_output_path():
 
     MAKEFUN_OUTPUT_DIR wins when set; otherwise /output. The directory
     is created if it does not exist, so a fresh sandbox run works.
+    The env value is stripped of surrounding whitespace (a trailing
+    space in a shell export would otherwise create a wrong directory),
+    and if the path already exists as a file -- not a directory -- the
+    run fails here with a clear message instead of dying inside
+    makedirs or, worse, overwriting something unexpected.
     """
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or DEFAULT_OUTPUT_DIR
+    out_dir = (os.environ.get("MAKEFUN_OUTPUT_DIR") or "").strip()
+    if not out_dir:
+        out_dir = DEFAULT_OUTPUT_DIR
+    if os.path.exists(out_dir) and not os.path.isdir(out_dir):
+        raise ValueError(
+            "MAKEFUN_OUTPUT_DIR %r exists but is not a directory" % out_dir
+        )
     os.makedirs(out_dir, exist_ok=True)
     return os.path.join(out_dir, OUTPUT_FILENAME)
 
